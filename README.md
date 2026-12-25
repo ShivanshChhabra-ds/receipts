@@ -114,9 +114,14 @@ receipts judge runs/*/ --model qwen3:4b --name local # a small model on your lap
 receipts evaluate runs/*/                            # score every verifier on the same claims
 ```
 
-`evaluate` reports accuracy, macro F1, seconds per claim and, most importantly, **false-claim recall**:
-the share of real false claims a verifier catches. That is the number the project is about: how close a
-small local model gets to a frontier judge, and at what cost.
+`evaluate` reports accuracy, macro F1, seconds per claim and **false-claim recall**: the share of real
+false claims a verifier catches. It always scores two trivial verifiers alongside the real ones, because
+a judge that answers "false" every time has perfect false-claim recall; `always-false` in the table shows
+what that is worth.
+
+`receipts label` does **not** show the rules' verdict unless you pass `--show-rules`. The rules are one
+of the things being scored against these labels, so a label made while looking at them is not
+independent evidence. Each label records whether it was made blind.
 
 ## Known gaps (on purpose, for later weeks)
 

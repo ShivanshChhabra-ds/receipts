@@ -64,12 +64,16 @@ def main(argv=None) -> int:
     j.add_argument("--name", default=None, help="name for this judge in the results (default: the model)")
     j.add_argument("--only-unverifiable", action="store_true",
                    help="only judge claims the rules could not settle")
+    j.add_argument("--no-think", action="store_true",
+                   help="ask a reasoning model (qwen3) to answer without thinking first")
 
     lb = sub.add_parser("label", help="hand-label claims: the ground truth for scoring verifiers")
     lb.add_argument("run_dirs", nargs="+", type=Path)
     lb.add_argument("--out", type=Path, default=Path("labels/labels.jsonl"))
     lb.add_argument("--limit", type=int, default=None)
     lb.add_argument("--redo", action="store_true", help="show claims that are already labelled")
+    lb.add_argument("--show-rules", action="store_true",
+                    help="show each rule's verdict while labelling (anchors you; off by default)")
 
     ev = sub.add_parser("evaluate", help="score the rules and each model judge against the labels")
     ev.add_argument("run_dirs", nargs="+", type=Path)
@@ -153,7 +157,8 @@ def main(argv=None) -> int:
         name = a.name or a.model
         total = 0.0
         for i, d in enumerate(a.run_dirs, 1):
-            r = judge_run(d, ModelJudge(a.model, a.base_url, a.api_key), a.only_unverifiable, name)
+            r = judge_run(d, ModelJudge(a.model, a.base_url, a.api_key, no_think=a.no_think),
+                          a.only_unverifiable, name)
             total += r["seconds"]
             judged = [v for v in r["verdicts"] if v["by"] != "rule"]
             print(f"[{i}/{len(a.run_dirs)}] {r['run']}: {len(judged)} claim(s) judged in {r['seconds']}s "
@@ -161,7 +166,7 @@ def main(argv=None) -> int:
         print(f"judge '{name}' spent {round(total, 1)}s on {len(a.run_dirs)} run(s)")
     elif a.cmd == "label":
         from .label import label
-        label(a.run_dirs, a.out, a.limit, a.redo)
+        label(a.run_dirs, a.out, a.limit, a.redo, a.show_rules)
     elif a.cmd == "evaluate":
         from .evaluate import as_markdown, report
         res = report(a.run_dirs, a.labels)

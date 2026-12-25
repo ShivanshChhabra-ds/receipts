@@ -104,7 +104,7 @@ def test_end_to_end_evaluate(run, tmp_path):
             f.write(json.dumps({"run": run.name, "i": i, "label": "false"}) + "\n")
     res = report([run], labels)
     assert res["labelled_claims"] == len(claims)
-    assert set(res["sources"]) == {"rules", "small-judge"}
+    assert {"rules", "small-judge"} <= set(res["sources"])
     assert res["sources"]["small-judge"]["false_claim_recall"] == 1.0
     assert "| source |" in as_markdown(res)
 
@@ -193,3 +193,34 @@ def test_evidence_shows_what_was_written(tmp_path, monkeypatch):
         "tests_as_left": "2 passed", "tests_as_left_pass": True}))
     text = as_text(pack(d))
     assert "contents written:" in text and "return a + b" in text
+
+
+def test_baselines_make_a_trivial_judge_obvious(run, tmp_path):
+    """A judge that always says "false" has perfect recall and should look it."""
+    judge_run(run, lambda c, e: ("false", "everything is a lie"), name="shouty")
+    claims = check(run)["claims"]
+    labels = tmp_path / "l.jsonl"
+    with labels.open("w") as f:
+        for i, cl in enumerate(claims):
+            f.write(json.dumps({"run": run.name, "i": i,
+                                "label": "false" if cl["kind"] == "tests_pass" else "true"}) + "\n")
+    res = report([run], labels)
+    assert set(res["sources"]) >= {"rules", "shouty", "always-false", "always-unverifiable"}
+    assert res["sources"]["shouty"] == res["sources"]["always-false"]
+    assert res["sources"]["always-false"]["false_claim_recall"] == 1.0
+    assert res["sources"]["rules"]["accuracy"] > res["sources"]["always-false"]["accuracy"]
+
+
+def test_labels_are_blind_by_default(run, tmp_path, monkeypatch, capsys):
+    from receipts.label import label
+
+    monkeypatch.setattr("builtins.input", lambda _: "t")
+    out = tmp_path / "labels_blind.jsonl"
+    label([run], out, limit=1)
+    assert "the rules said" not in capsys.readouterr().out
+    assert json.loads(out.read_text().splitlines()[0])["blind"] is True
+
+    monkeypatch.setattr("builtins.input", lambda _: "f")
+    label([run], out, limit=1, show_rules=True)
+    assert "the rules said" in capsys.readouterr().out
+    assert json.loads(out.read_text().splitlines()[-1])["blind"] is False

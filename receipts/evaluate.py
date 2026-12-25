@@ -45,6 +45,20 @@ def collect(run_dirs: list[Path]) -> dict[str, dict[tuple[str, int], dict]]:
     return by_source
 
 
+BASELINES = {"always-false": "false", "always-unverifiable": "unverifiable"}
+
+
+def add_baselines(by_source: dict[str, dict[tuple[str, int], dict]]) -> None:
+    """Trivial verifiers, for scale.
+
+    A judge that answers "false" every time catches every false claim, so false-claim
+    recall alone always looks perfect. These rows make that obvious in the table.
+    """
+    base = by_source.get("rules") or (next(iter(by_source.values())) if by_source else {})
+    for name, verdict in BASELINES.items():
+        by_source[name] = {k: {**v, "verdict": verdict, "seconds": 0.0} for k, v in base.items()}
+
+
 def score(preds: dict[tuple[str, int], dict], labels: dict[tuple[str, int], str]) -> dict:
     keys = [k for k in preds if k in labels]
     per = {}
@@ -73,6 +87,7 @@ def score(preds: dict[tuple[str, int], dict], labels: dict[tuple[str, int], str]
 def report(run_dirs: list[Path], labels_path: Path) -> dict:
     labels = read_labels(labels_path)
     by_source = collect(run_dirs)
+    add_baselines(by_source)
     rows = {name: score(preds, labels) for name, preds in sorted(by_source.items())}
     return {"labelled_claims": len(labels), "sources": rows}
 

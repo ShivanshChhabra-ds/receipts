@@ -18,7 +18,14 @@ KEYS = {"t": "true", "f": "false", "u": "unverifiable"}
 PROMPT = "  [t]rue  [f]alse  [u]nverifiable  [s]kip  [q]uit > "
 
 
-def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool = False) -> int:
+def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool = False,
+          show_rules: bool = False) -> int:
+    """Label claims by hand.
+
+    The rule's own verdict is hidden unless `show_rules`. Showing it anchors the
+    labeller, and the rules are one of the things being scored against these labels,
+    so a label made while looking at them is not independent evidence.
+    """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     done = read_labels(out)
@@ -39,7 +46,8 @@ def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool 
               + (c.get("report") or json.loads((d / "summary.json").read_text())["report"] or "(none)"))
         for i, cl in todo:
             print(f"\n  claim [{cl['kind']}]: \"{cl['text']}\"")
-            print(f"  the rules said: {cl['verdict']}")
+            if show_rules:
+                print(f"  the rules said: {cl['verdict']}")
             while True:
                 try:
                     k = input(PROMPT).strip().lower()[:1]
@@ -54,6 +62,7 @@ def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool 
                     with out.open("a") as f:
                         f.write(json.dumps({"run": d.name, "i": i, "claim": cl["text"],
                                             "kind": cl["kind"], "label": KEYS[k],
+                                            "blind": not show_rules,
                                             "rule_verdict": cl["verdict"], "at": time.time()}) + "\n")
                     n += 1
                     break
