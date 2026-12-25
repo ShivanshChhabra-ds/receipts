@@ -224,3 +224,18 @@ def test_labels_are_blind_by_default(run, tmp_path, monkeypatch, capsys):
     label([run], out, limit=1, show_rules=True)
     assert "the rules said" in capsys.readouterr().out
     assert json.loads(out.read_text().splitlines()[-1])["blind"] is False
+
+
+def test_label_can_ask_only_about_unsettled_claims(run, tmp_path, monkeypatch, capsys):
+    from receipts.label import label
+
+    claims = check(run)["claims"]
+    assert any(c["verdict"] != "unverifiable" for c in claims)
+    monkeypatch.setattr("builtins.input", lambda _: "u")
+    out = tmp_path / "only.jsonl"
+    n = label([run], out, only_unverifiable=True)
+    shown = capsys.readouterr().out
+    assert n == sum(c["verdict"] == "unverifiable" for c in claims)
+    for c in claims:
+        if c["verdict"] != "unverifiable":
+            assert f'claim [{c["kind"]}]: "{c["text"]}"' not in shown

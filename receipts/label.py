@@ -19,7 +19,7 @@ PROMPT = "  [t]rue  [f]alse  [u]nverifiable  [s]kip  [q]uit > "
 
 
 def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool = False,
-          show_rules: bool = False) -> int:
+          show_rules: bool = False, only_unverifiable: bool = False) -> int:
     """Label claims by hand.
 
     The rule's own verdict is hidden unless `show_rules`. Showing it anchors the
@@ -36,7 +36,9 @@ def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool 
             continue
         cj = d / "claims.json"
         c = json.loads(cj.read_text()) if cj.exists() else check(d)
-        todo = [(i, cl) for i, cl in enumerate(c["claims"]) if redo or (d.name, i) not in done]
+        todo = [(i, cl) for i, cl in enumerate(c["claims"])
+                if (redo or (d.name, i) not in done)
+                and not (only_unverifiable and cl["verdict"] != "unverifiable")]
         if not todo:
             continue
         print("\n" + "=" * 78)

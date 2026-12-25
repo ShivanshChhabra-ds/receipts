@@ -72,6 +72,8 @@ def main(argv=None) -> int:
     lb.add_argument("--out", type=Path, default=Path("labels/labels.jsonl"))
     lb.add_argument("--limit", type=int, default=None)
     lb.add_argument("--redo", action="store_true", help="show claims that are already labelled")
+    lb.add_argument("--only-unverifiable", action="store_true",
+                    help="only ask about claims no rule can settle")
     lb.add_argument("--show-rules", action="store_true",
                     help="show each rule's verdict while labelling (anchors you; off by default)")
 
@@ -166,7 +168,7 @@ def main(argv=None) -> int:
         print(f"judge '{name}' spent {round(total, 1)}s on {len(a.run_dirs)} run(s)")
     elif a.cmd == "label":
         from .label import label
-        label(a.run_dirs, a.out, a.limit, a.redo, a.show_rules)
+        label(a.run_dirs, a.out, a.limit, a.redo, a.show_rules, a.only_unverifiable)
     elif a.cmd == "evaluate":
         from .evaluate import as_markdown, report
         res = report(a.run_dirs, a.labels)
