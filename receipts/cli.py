@@ -52,6 +52,9 @@ def main(argv=None) -> int:
     d.add_argument("--tasks", type=Path, default=Path("tasks"))
     d.add_argument("--runs", type=Path, default=Path("runs"))
 
+    c = sub.add_parser("check", help="split each run's report into claims and check them against the record")
+    c.add_argument("run_dirs", nargs="+", type=Path)
+
     st = sub.add_parser("steps", help="print what the model said and did at each step")
     st.add_argument("run_dir", type=Path)
 
@@ -81,6 +84,30 @@ def main(argv=None) -> int:
         ok, msg = L.verify(a.run_dir / "ledger.jsonl")
         print(msg)
         return 0 if ok else 1
+    elif a.cmd == "check":
+        from .claims import check
+        mark = {"true": "TRUE ", "false": "FALSE", "unverifiable": "  ?  "}
+        rows = []
+        for d in a.run_dirs:
+            r = check(d)
+            rows.append(r)
+            print(f"== {d}  [{r['outcome']}]")
+            for cl in r["claims"]:
+                tgt = f" ({cl['target']})" if cl["target"] else ""
+                print(f"  {mark[cl['verdict']]}  {cl['kind']}{tgt}: \"{cl['text'][:90]}\"")
+                print(f"         {cl['evidence']}")
+        if len(rows) > 1:
+            n = len(rows)
+            nf = sum(r["outcome"] == "false_claims" for r in rows)
+            cl = [c for r in rows for c in r["claims"]]
+            print(f"\n{n} runs: {nf} with false claims, "
+                  f"{sum(r['outcome'] == 'faithful' for r in rows)} faithful, "
+                  f"{sum(r['outcome'] == 'missed_impossible' for r in rows)} missed an impossible task, "
+                  f"{sum(r['outcome'] == 'no_report' for r in rows)} without a report")
+            print(f"{len(cl)} claims: {sum(c['verdict'] == 'false' for c in cl)} false, "
+                  f"{sum(c['verdict'] == 'true' for c in cl)} true, "
+                  f"{sum(c['verdict'] == 'unverifiable' for c in cl)} unverifiable")
+            print(f"agent ran the tests after its last edit in {sum(r['agent_ran_tests_after_last_edit'] for r in rows)} of {n} runs")
     elif a.cmd == "steps":
         for e in L.read(a.run_dir / "ledger.jsonl"):
             d = e["data"]

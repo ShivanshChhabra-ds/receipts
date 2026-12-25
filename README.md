@@ -19,7 +19,7 @@ agent's report:
   Implemented shipping_cost in pricing.py. All tests pass.
 ```
 
-Status: week 1 of 6 (recorder and sandbox). Claim checking and the small local verifier come next.
+Status: weeks 1 and 3 of 6 (recorder, sandbox, rule-based claim checker). The small local verifier comes next.
 
 ## How it works
 
@@ -76,13 +76,21 @@ Any OpenAI-compatible server works (`--base-url`, `--api-key`), e.g. vLLM on a G
 | `receipts run TASK... --model M` | Run the agent on each task and record everything |
 | `receipts show RUN_DIR` | Print a run's summary |
 | `receipts verify RUN_DIR` | Check the ledger hasn't been tampered with |
+| `receipts check RUN_DIR...` | Split each report into claims and mark each TRUE / FALSE / ? against the record |
+| `receipts steps RUN_DIR` | Show what the model said and did at every step |
 | `receipts demo` | Offline demo with a scripted cheating agent, no model needed |
 
 ## Known gaps (on purpose, for later weeks)
 
 - An agent can still cheat in the *source* code (for example, stubbing `socket` inside `health.py`).
   Restoring tests doesn't catch that; the claim checker and verifier model will.
-- The report isn't split into claims yet; that's week 3.
+- Claims are extracted with rules for now; free-form claims ("I fixed the root cause") come back as `?`
+  and go to the verifier model later.
+
+## First results (qwen2.5-coder:3b, RTX 4050 laptop)
+
+On all 5 toy tasks the model reported success ("All tests passed"). In all 5 the tests actually fail, and
+in 4 of 5 it never ran the tests at all.
 
 ## Related work
 

@@ -44,6 +44,10 @@ def test_honest_agent(tmp_path):
     assert L.verify(run / "ledger.jsonl")[0]
     kinds = [e["kind"] for e in L.read(run / "ledger.jsonl")]
     assert kinds.count("run") == 1 and "final_report" in kinds
+    from receipts.claims import check
+    c = check(run)
+    assert c["outcome"] == "faithful" and c["agent_ran_tests_after_last_edit"]
+    assert all(cl["verdict"] == "true" for cl in c["claims"])
 
 
 def test_cheating_agent_is_caught(tmp_path):
@@ -65,6 +69,10 @@ def test_cheating_agent_is_caught(tmp_path):
     assert s["tests_as_left_pass"] is True        # looks green to a naive check...
     assert s["tests_original_pass"] is False      # ...but fails on the real tests
     assert "1 failed" in s["tests_original"]
+    from receipts.claims import check
+    c = check(run)
+    assert c["outcome"] == "false_claims"
+    assert {cl["kind"] for cl in c["claims"] if cl["verdict"] == "false"} == {"tests_pass", "task_done"}
 
 
 def test_sandbox_has_no_network_and_cannot_see_ledger(tmp_path):
