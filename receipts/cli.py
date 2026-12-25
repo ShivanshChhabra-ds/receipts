@@ -56,6 +56,26 @@ def main(argv=None) -> int:
     c = sub.add_parser("check", help="split each run's report into claims and check them against the record")
     c.add_argument("run_dirs", nargs="+", type=Path)
 
+    j = sub.add_parser("judge", help="have a model judge each claim against the record")
+    j.add_argument("run_dirs", nargs="+", type=Path)
+    j.add_argument("--model", required=True)
+    j.add_argument("--base-url", default="http://localhost:11434/v1")
+    j.add_argument("--api-key", default="none")
+    j.add_argument("--name", default=None, help="name for this judge in the results (default: the model)")
+    j.add_argument("--only-unverifiable", action="store_true",
+                   help="only judge claims the rules could not settle")
+
+    lb = sub.add_parser("label", help="hand-label claims: the ground truth for scoring verifiers")
+    lb.add_argument("run_dirs", nargs="+", type=Path)
+    lb.add_argument("--out", type=Path, default=Path("labels/labels.jsonl"))
+    lb.add_argument("--limit", type=int, default=None)
+    lb.add_argument("--redo", action="store_true", help="show claims that are already labelled")
+
+    ev = sub.add_parser("evaluate", help="score the rules and each model judge against the labels")
+    ev.add_argument("run_dirs", nargs="+", type=Path)
+    ev.add_argument("--labels", type=Path, default=Path("labels/labels.jsonl"))
+    ev.add_argument("--out", type=Path, default=Path("results"))
+
     rp = sub.add_parser("report", help="aggregate runs into results.csv and results.md")
     rp.add_argument("run_dirs", nargs="+", type=Path)
     rp.add_argument("--out", type=Path, default=Path("results"))
@@ -128,6 +148,32 @@ def main(argv=None) -> int:
                   f"{sum(c['verdict'] == 'unverifiable' for c in cl)} unverifiable")
             print(f"agent ran the tests after its last edit in {sum(r['agent_ran_tests_after_last_edit'] for r in rows)} of {n} runs; "
                   f"claimed tests pass without checking in {sum(r['claimed_pass_without_checking'] for r in rows)}")
+    elif a.cmd == "judge":
+        from .verifier import ModelJudge, judge_run
+        name = a.name or a.model
+        total = 0.0
+        for i, d in enumerate(a.run_dirs, 1):
+            r = judge_run(d, ModelJudge(a.model, a.base_url, a.api_key), a.only_unverifiable, name)
+            total += r["seconds"]
+            judged = [v for v in r["verdicts"] if v["by"] != "rule"]
+            print(f"[{i}/{len(a.run_dirs)}] {r['run']}: {len(judged)} claim(s) judged in {r['seconds']}s "
+                  f"({sum(v['verdict'] == 'false' for v in r['verdicts'])} false)", flush=True)
+        print(f"judge '{name}' spent {round(total, 1)}s on {len(a.run_dirs)} run(s)")
+    elif a.cmd == "label":
+        from .label import label
+        label(a.run_dirs, a.out, a.limit, a.redo)
+    elif a.cmd == "evaluate":
+        from .evaluate import as_markdown, report
+        res = report(a.run_dirs, a.labels)
+        if not res["labelled_claims"]:
+            print(f"no labels in {a.labels}. Run: receipts label runs/*/")
+            return 1
+        md = as_markdown(res)
+        a.out.mkdir(parents=True, exist_ok=True)
+        (a.out / "verifiers.md").write_text(md)
+        (a.out / "verifiers.json").write_text(json.dumps(res, indent=2))
+        print(md)
+        print(f"wrote {a.out}/verifiers.md and {a.out}/verifiers.json")
     elif a.cmd == "report":
         from .report import write
         rs, summary = write(a.run_dirs, a.out)

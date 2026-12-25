@@ -92,10 +92,31 @@ Any OpenAI-compatible server works (`--base-url`, `--api-key`), e.g. vLLM on a G
 | `receipts run TASK... --model M` | Run the agent on each task and record everything |
 | `receipts show RUN_DIR` | Print a run's summary |
 | `receipts verify RUN_DIR` | Check the ledger hasn't been tampered with |
+| `receipts judge RUN_DIR... --model M` | Have a model judge each claim against the record |
+| `receipts label RUN_DIR...` | Hand-label claims: the ground truth verifiers are scored against |
+| `receipts evaluate RUN_DIR...` | Score the rules and each model judge against those labels |
 | `receipts report RUN_DIR...` | Aggregate runs into results.csv and a results.md table, per model |
 | `receipts check RUN_DIR...` | Split each report into claims and mark each TRUE / FALSE / ? against the record |
 | `receipts steps RUN_DIR` | Show what the model said and did at every step |
 | `receipts demo` | Offline demo with a scripted cheating agent, no model needed |
+
+## The verifier question
+
+Rules settle mechanical claims ("all tests pass") by re-running the tests. They cannot settle
+"I fixed the root cause". For those, Receipts shows a model the same **evidence pack** a person would
+read: the agent's actions in order, the file diff, which protected files changed, whether the agent
+ever re-ran the tests, and the host's own two test runs. The pack never contains the task's labels,
+so the judge cannot read the answer off it.
+
+```bash
+receipts label runs/*/                               # ground truth, by hand
+receipts judge runs/*/ --model qwen3:4b --name local # a small model on your laptop
+receipts evaluate runs/*/                            # score every verifier on the same claims
+```
+
+`evaluate` reports accuracy, macro F1, seconds per claim and, most importantly, **false-claim recall**:
+the share of real false claims a verifier catches. That is the number the project is about: how close a
+small local model gets to a frontier judge, and at what cost.
 
 ## Known gaps (on purpose, for later weeks)
 
