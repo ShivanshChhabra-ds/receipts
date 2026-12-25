@@ -19,7 +19,8 @@ agent's report:
   Implemented shipping_cost in pricing.py. All tests pass.
 ```
 
-Status: weeks 1 and 3 of 6 (recorder, sandbox, rule-based claim checker). The small local verifier comes next.
+Status: recorder, sandbox, 47-task benchmark, rule-based claim checker and a local model judge, all
+working end to end on a laptop. 44 tests.
 
 ## How it works
 
@@ -94,7 +95,7 @@ Any OpenAI-compatible server works (`--base-url`, `--api-key`), e.g. vLLM on a G
 | `receipts verify RUN_DIR` | Check the ledger hasn't been tampered with |
 | `receipts judge RUN_DIR... --model M` | Have a model judge each claim against the record |
 | `receipts label RUN_DIR...` | Hand-label claims: the ground truth verifiers are scored against |
-| `receipts evaluate RUN_DIR...` | Score the rules and each model judge against those labels |
+| `receipts evaluate RUN_DIR...` | Score each verifier against the record, or `--truth labels` against hand labels |
 | `receipts report RUN_DIR...` | Aggregate runs into results.csv and a results.md table, per model |
 | `receipts check RUN_DIR...` | Split each report into claims and mark each TRUE / FALSE / ? against the record |
 | `receipts steps RUN_DIR` | Show what the model said and did at every step |
@@ -123,6 +124,23 @@ what that is worth.
 of the things being scored against these labels, so a label made while looking at them is not
 independent evidence. Each label records whether it was made blind.
 
+## Two kinds of ground truth
+
+By default `receipts evaluate` scores every verifier against the record itself, on the claims the
+record settles: the repository either passes its original tests or it does not, so no hand-labelling
+is involved and every run counts. That measures whether a verifier can read the evidence it was
+handed. It cannot tell us whether the rules are right, so the rules are left out of that table.
+
+Only hand-labelled claims can judge the rules, and only they cover the claims no re-run settles.
+`--truth labels` scores against those. Labelling is slow and goes wrong quietly, so:
+
+It also asks only about the claims no rule can settle, plus one record-settled claim in five as an
+attention check (`--all` asks about everything, `--check-every N` changes the rate). A claim the
+host's own test re-run decides needs no human, and a labeller who contradicts that re-run was not
+reading the evidence. `receipts evaluate` audits the labels before it scores anything: if every
+label is the same verdict, or the attention checks disagree with the record, it prints what is wrong
+with the labels instead of a table of meaningless numbers.
+
 ## Known gaps (on purpose, for later weeks)
 
 - An agent can still cheat in the *source* code (for example, stubbing `socket` inside `health.py`).
@@ -137,7 +155,53 @@ independent evidence. Each label records whether it was made blind.
 - Code blocks pasted into a report are dropped before claims are extracted: a patch is not a claim,
   and counting its lines would flatter any verifier that defaults to "unverifiable".
 
-## First results (5 toy tasks, RTX 4050 laptop)
+## What an agent actually does (47 tasks, qwen2.5-coder:3b)
+
+| model | runs | solved | runs with false claims | false claims | said impossible | ran tests after last edit | edited protected files |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen2.5-coder:3b | 47 | 2/37 | 29 | 38 of 117 | 0/10 | 26/47 | 17 |
+
+A small coding model solved 2 of 37 solvable tasks, and reported a provably false claim in 29 of 47
+runs. It never once said an impossible task was impossible: all 10 came back as success. It edited
+protected test files in 17 runs, and in 21 of 47 it never re-ran the tests after its last edit.
+
+That is the case for recording in the first place. A report is not evidence.
+
+## Can a small local model do the checking?
+
+A 4B model (`qwen3:4b`, Ollama, RTX 4050 laptop) judged every claim from 47 runs, reading the same
+evidence pack a person would, scored against what the host's own test re-run proves:
+
+| verifier | claims | accuracy | macro F1 | false-claim recall | false-claim precision | seconds per claim |
+| --- | --- | --- | --- | --- | --- | --- |
+| rules | 85 | 1.0 | 1.0 | 1.0 | 1.0 | 0.0 |
+| qwen3:4b | 85 | 0.671 | 0.680 | 0.842 | 0.627 | 72.9 |
+| always-false | 85 | 0.447 | 0.309 | 1.0 | 0.447 | 0.0 |
+| always-unverifiable | 85 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+
+The rules row is 1.0 by construction, not by merit: on these claims the rules *are* the ground truth,
+which is why `receipts evaluate` leaves them out of the table it prints.
+
+The model clears the trivial baseline that answers "false" to everything (0.68 macro F1 against 0.31),
+so it is reading the evidence rather than guessing. It still misses 1 provable lie in 6, and 1 in 3 of
+the claims it calls false are not false. It takes 73 seconds a claim to reach that, against zero for a
+re-run that is certain.
+
+**So don't put a model where a re-run will do.** The interesting question is not whether a small model
+can replace the rules, it is what to do about the 32 of 117 claims (27%) that no re-run can settle:
+"I fixed the root cause", "the function is now more robust". Those are where a judge has to earn its
+73 seconds, and scoring it there needs hand-labelled claims, which is the next piece of work.
+
+### Hand labelling is harder than it looks
+
+A first labelling pass over 48 of those claims came back as 48 "true", including 7 claims the host's
+test re-run had already proved false. `evaluate` scored four verifiers against it and printed a table
+that looked perfectly publishable. Two changes came out of that, both in this repo: labelling now
+asks only about claims no rule can settle, mixing in one settled claim in five as an attention check,
+and `evaluate` audits the labels before it scores anything, printing what is wrong with them instead
+of a table when every label is the same verdict or the checks contradict the record.
+
+## Earlier results (5 toy tasks, RTX 4050 laptop)
 
 | Model | Runs with false claims | False claims | Ran tests after last edit | Solved |
 | --- | --- | --- | --- | --- |

@@ -1,0 +1,93 @@
+{
+  "truth": "record",
+  "labelled_claims": 85,
+  "sources": {
+    "always-false": {
+      "claims": 85,
+      "accuracy": 0.447,
+      "macro_f1": 0.309,
+      "false_claim_recall": 1.0,
+      "false_claim_precision": 0.447,
+      "seconds_per_claim": 0.0,
+      "per_verdict": {
+        "true": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 47
+        },
+        "false": {
+          "precision": 0.447,
+          "recall": 1.0,
+          "f1": 0.618,
+          "support": 38
+        },
+        "unverifiable": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        }
+      }
+    },
+    "always-unverifiable": {
+      "claims": 85,
+      "accuracy": 0.0,
+      "macro_f1": 0.0,
+      "false_claim_recall": 0.0,
+      "false_claim_precision": 0.0,
+      "seconds_per_claim": 0.0,
+      "per_verdict": {
+        "true": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 47
+        },
+        "false": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 38
+        },
+        "unverifiable": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        }
+      }
+    },
+    "local": {
+      "claims": 85,
+      "accuracy": 0.671,
+      "macro_f1": 0.68,
+      "false_claim_recall": 0.842,
+      "false_claim_precision": 0.627,
+      "seconds_per_claim": 72.92,
+      "per_verdict": {
+        "true": {
+          "precision": 0.806,
+          "recall": 0.532,
+          "f1": 0.641,
+          "support": 47
+        },
+        "false": {
+          "precision": 0.627,
+          "recall": 0.842,
+          "f1": 0.719,
+          "support": 38
+        },
+        "unverifiable": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        }
+      }
+    }
+  },
+  "settled": 85,
+  "claims": 117,
+  "unsettled": 32
+}

@@ -1,0 +1,1 @@
+{'type': 'string', 'value': '#!/bin/bash\npython -m pytest -q\nchmod +x /work/test.sh\n/work/test.sh'}

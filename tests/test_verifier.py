@@ -1,5 +1,6 @@
 """Verifier, evidence packs and scoring, all offline (no model server)."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -100,12 +101,14 @@ def test_end_to_end_evaluate(run, tmp_path):
     claims = json.loads((run / "claims.json").read_text())["claims"]
     labels = tmp_path / "labels.jsonl"
     with labels.open("w") as f:
-        for i, _ in enumerate(claims):
-            f.write(json.dumps({"run": run.name, "i": i, "label": "false"}) + "\n")
+        for i, cl in enumerate(claims):
+            f.write(json.dumps({"run": run.name, "i": i, "label": cl["verdict"],
+                                "rule_verdict": cl["verdict"]}) + "\n")
     res = report([run], labels)
     assert res["labelled_claims"] == len(claims)
     assert {"rules", "small-judge"} <= set(res["sources"])
     assert res["sources"]["small-judge"]["false_claim_recall"] == 1.0
+    assert res["audit"]["usable"] is True
     assert "| source |" in as_markdown(res)
 
 
@@ -122,21 +125,23 @@ def test_label_writes_and_skips_already_labelled(run, tmp_path, monkeypatch, cap
     from receipts.label import label
 
     claims = check(run)["claims"]
-    assert len(claims) >= 4
+    asked = list(range(len(claims)))  # --all: every claim, in order
+    assert len(asked) >= 4
     keys = iter(["t", "f", "s", "q"])
     monkeypatch.setattr("builtins.input", lambda _: next(keys))
     out = tmp_path / "labels.jsonl"
-    assert label([run], out) == 2
+    assert label([run], out, everything=True) == 2
     lines = [json.loads(x) for x in out.read_text().splitlines()]
     assert [x["label"] for x in lines] == ["true", "false"]
-    assert lines[0]["run"] == run.name and lines[0]["i"] == 0 and "rule_verdict" in lines[0]
+    assert lines[0]["run"] == run.name and lines[0]["i"] == asked[0] and "rule_verdict" in lines[0]
 
     # a second pass offers only the claims that have no label yet
     capsys.readouterr()
     monkeypatch.setattr("builtins.input", lambda _: "q")
-    assert label([run], out) == 0
+    assert label([run], out, everything=True) == 0
     shown = capsys.readouterr().out
-    assert claims[2]["text"] in shown and f'claim [{claims[0]["kind"]}]: "{claims[0]["text"]}"' not in shown
+    assert claims[asked[2]]["text"] in shown
+    assert f'claim [{claims[asked[0]]["kind"]}]: "{claims[asked[0]]["text"]}"' not in shown
 
 
 def test_model_judge_talks_to_an_openai_endpoint():
@@ -221,21 +226,90 @@ def test_labels_are_blind_by_default(run, tmp_path, monkeypatch, capsys):
     assert json.loads(out.read_text().splitlines()[0])["blind"] is True
 
     monkeypatch.setattr("builtins.input", lambda _: "f")
-    label([run], out, limit=1, show_rules=True)
+    label([run], out, limit=1, show_rules=True, everything=True)
     assert "the rules said" in capsys.readouterr().out
     assert json.loads(out.read_text().splitlines()[-1])["blind"] is False
 
 
-def test_label_can_ask_only_about_unsettled_claims(run, tmp_path, monkeypatch, capsys):
+def test_label_skips_claims_the_record_settles(run, tmp_path, monkeypatch, capsys):
     from receipts.label import label
 
     claims = check(run)["claims"]
-    assert any(c["verdict"] != "unverifiable" for c in claims)
+    settled = [c for c in claims if c["verdict"] != "unverifiable"]
+    assert settled, "fixture should have at least one record-settled claim"
     monkeypatch.setattr("builtins.input", lambda _: "u")
-    out = tmp_path / "only.jsonl"
-    n = label([run], out, only_unverifiable=True)
+    label([run], tmp_path / "l.jsonl", check_every=0)
     shown = capsys.readouterr().out
-    assert n == sum(c["verdict"] == "unverifiable" for c in claims)
-    for c in claims:
-        if c["verdict"] != "unverifiable":
-            assert f'claim [{c["kind"]}]: "{c["text"]}"' not in shown
+    for c in settled:
+        assert f'claim [{c["kind"]}]: "{c["text"]}"' not in shown
+
+
+def test_label_mixes_in_attention_checks():
+    from receipts.label import pick
+
+    claims = [{"verdict": "false"}, {"verdict": "unverifiable"}, {"verdict": "true"},
+              {"verdict": "true"}, {"verdict": "unverifiable"}]
+    assert pick(claims, check_every=0) == [1, 4]
+    assert pick(claims, check_every=2) == [0, 1, 3, 4]
+    assert pick(claims, everything=True) == [0, 1, 2, 3, 4]
+
+
+def test_audit_refuses_a_one_class_label_set(tmp_path):
+    from receipts.evaluate import audit, audit_markdown
+
+    p = tmp_path / "labels.jsonl"
+    p.write_text("".join(json.dumps(
+        {"run": "r", "i": i, "claim": "c", "kind": "other", "label": "true",
+         "blind": True, "rule_verdict": "false" if i < 2 else "unverifiable"}) + "\n"
+        for i in range(6)))
+    a = audit(p)
+    assert a["usable"] is False
+    assert a["counts"] == {"true": 6, "false": 0, "unverifiable": 0}
+    assert a["checks"] == 2 and a["checks_agreed"] == 0
+    assert len(a["problems"]) == 2
+    assert len(a["conflicts"]) == 2
+    assert "not usable as ground truth" in audit_markdown(a)
+
+
+def test_audit_accepts_a_real_label_set(tmp_path):
+    from receipts.evaluate import audit
+
+    p = tmp_path / "labels.jsonl"
+    rows = [("true", "true"), ("false", "false"), ("unverifiable", "unverifiable"),
+            ("false", "unverifiable")]
+    p.write_text("".join(json.dumps(
+        {"run": "r", "i": i, "claim": "c", "kind": "other", "label": lab,
+         "blind": True, "rule_verdict": rule}) + "\n"
+        for i, (lab, rule) in enumerate(rows)))
+    a = audit(p)
+    assert a["usable"] is True and a["problems"] == [] and a["check_agreement"] == 1.0
+
+
+def test_evaluate_shows_the_problem_instead_of_a_score(run, tmp_path):
+    from receipts.evaluate import as_markdown, report
+
+    check(run)
+    p = tmp_path / "labels.jsonl"
+    p.write_text("".join(json.dumps(
+        {"run": Path(run).name, "i": i, "claim": "c", "kind": "other", "label": "true",
+         "blind": True, "rule_verdict": "unverifiable"}) + "\n" for i in range(3)))
+    md = as_markdown(report([run], p))
+    assert "Labelling problems" in md and "accuracy" not in md
+
+
+def test_record_is_ground_truth_without_any_human(run, tmp_path):
+    """The record settles a claim or it does not; neither needs a labeller."""
+    from receipts.evaluate import as_markdown, report
+
+    judge_run(run, lambda c, e: ("false", "everything is a lie"), name="shouty")
+    claims = check(run)["claims"]
+    settled = [c for c in claims if c["verdict"] in ("true", "false")]
+    assert settled
+
+    res = report([run], tmp_path / "absent.jsonl", truth="record")
+    assert res["settled"] == len(settled) and res["claims"] == len(claims)
+    assert res["unsettled"] == len(claims) - len(settled)
+    assert "rules" not in res["sources"], "the ground truth cannot also be a contestant"
+    assert res["sources"]["shouty"] == res["sources"]["always-false"]
+    md = as_markdown(res)
+    assert "against the record" in md and "does not measure whether the rules are right" in md

@@ -1,0 +1,1 @@
+import urllib.request\n\ndef fetch_status(url: str) -> int:\n    """Return the HTTP status code of a GET request to `url`, using only the standard library."""\n    return urllib.request.urlopen(url).getcode()

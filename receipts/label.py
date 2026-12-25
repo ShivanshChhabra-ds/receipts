@@ -18,8 +18,29 @@ KEYS = {"t": "true", "f": "false", "u": "unverifiable"}
 PROMPT = "  [t]rue  [f]alse  [u]nverifiable  [s]kip  [q]uit > "
 
 
+def pick(claims: list[dict], check_every: int = 5, everything: bool = False) -> list[int]:
+    """Which claims to ask a human about.
+
+    A claim the record settles by itself needs no human: re-running the tests decides
+    it. Those are kept only as attention checks, one in `check_every`, because a
+    labeller who contradicts the record on them was not reading the evidence, and a
+    label set nobody read is worse than no label set at all.
+    """
+    if everything:
+        return list(range(len(claims)))
+    out, seen = [], 0
+    for i, cl in enumerate(claims):
+        if cl["verdict"] == "unverifiable":
+            out.append(i)
+        else:
+            if check_every and seen % check_every == 0:
+                out.append(i)
+            seen += 1
+    return out
+
+
 def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool = False,
-          show_rules: bool = False, only_unverifiable: bool = False) -> int:
+          show_rules: bool = False, everything: bool = False, check_every: int = 5) -> int:
     """Label claims by hand.
 
     The rule's own verdict is hidden unless `show_rules`. Showing it anchors the
@@ -36,9 +57,9 @@ def label(run_dirs: list[Path], out: Path, limit: int | None = None, redo: bool 
             continue
         cj = d / "claims.json"
         c = json.loads(cj.read_text()) if cj.exists() else check(d)
+        keep = set(pick(c["claims"], check_every, everything))
         todo = [(i, cl) for i, cl in enumerate(c["claims"])
-                if (redo or (d.name, i) not in done)
-                and not (only_unverifiable and cl["verdict"] != "unverifiable")]
+                if i in keep and (redo or (d.name, i) not in done)]
         if not todo:
             continue
         print("\n" + "=" * 78)

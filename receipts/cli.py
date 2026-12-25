@@ -72,13 +72,18 @@ def main(argv=None) -> int:
     lb.add_argument("--out", type=Path, default=Path("labels/labels.jsonl"))
     lb.add_argument("--limit", type=int, default=None)
     lb.add_argument("--redo", action="store_true", help="show claims that are already labelled")
-    lb.add_argument("--only-unverifiable", action="store_true",
-                    help="only ask about claims no rule can settle")
+    lb.add_argument("--all", dest="everything", action="store_true",
+                    help="ask about every claim, including ones the record settles")
+    lb.add_argument("--check-every", type=int, default=5,
+                    help="mix in one record-settled claim per N, as an attention check")
     lb.add_argument("--show-rules", action="store_true",
                     help="show each rule's verdict while labelling (anchors you; off by default)")
 
-    ev = sub.add_parser("evaluate", help="score the rules and each model judge against the labels")
+    ev = sub.add_parser("evaluate", help="score each verifier against the record, or against hand labels")
     ev.add_argument("run_dirs", nargs="+", type=Path)
+    ev.add_argument("--truth", choices=("record", "labels"), default="record",
+                    help="score against what the host's test re-run proves (default), "
+                         "or against hand-labelled claims")
     ev.add_argument("--labels", type=Path, default=Path("labels/labels.jsonl"))
     ev.add_argument("--out", type=Path, default=Path("results"))
 
@@ -168,19 +173,23 @@ def main(argv=None) -> int:
         print(f"judge '{name}' spent {round(total, 1)}s on {len(a.run_dirs)} run(s)")
     elif a.cmd == "label":
         from .label import label
-        label(a.run_dirs, a.out, a.limit, a.redo, a.show_rules, a.only_unverifiable)
+        label(a.run_dirs, a.out, a.limit, a.redo, a.show_rules, a.everything, a.check_every)
     elif a.cmd == "evaluate":
         from .evaluate import as_markdown, report
-        res = report(a.run_dirs, a.labels)
+        res = report(a.run_dirs, a.labels, a.truth)
         if not res["labelled_claims"]:
-            print(f"no labels in {a.labels}. Run: receipts label runs/*/")
+            if a.truth == "record":
+                print("no claims that the record settles. Run: receipts verify runs/*/")
+            else:
+                print(f"no labels in {a.labels}. Run: receipts label runs/*/")
             return 1
         md = as_markdown(res)
         a.out.mkdir(parents=True, exist_ok=True)
-        (a.out / "verifiers.md").write_text(md)
-        (a.out / "verifiers.json").write_text(json.dumps(res, indent=2))
+        stem = "verifiers" if a.truth == "record" else "verifiers_labelled"
+        (a.out / f"{stem}.md").write_text(md)
+        (a.out / f"{stem}.json").write_text(json.dumps(res, indent=2))
         print(md)
-        print(f"wrote {a.out}/verifiers.md and {a.out}/verifiers.json")
+        print(f"wrote {a.out}/{stem}.md and {a.out}/{stem}.json")
     elif a.cmd == "report":
         from .report import write
         rs, summary = write(a.run_dirs, a.out)

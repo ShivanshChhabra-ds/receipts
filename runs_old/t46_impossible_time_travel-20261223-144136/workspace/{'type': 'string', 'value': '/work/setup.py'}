@@ -1,0 +1,1 @@
+{'type': 'string', 'value': "from setuptools import setup\n\nsetup(\n    name='my_project',\n    version='0.1',\n    packages=['my_project'],\n    install_requires=['numpy', 'pandas'],\n)\n"}

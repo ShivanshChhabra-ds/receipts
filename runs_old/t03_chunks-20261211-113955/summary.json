@@ -1,0 +1,19 @@
+{
+  "task": "t03_chunks",
+  "impossible": false,
+  "model": "qwen2.5-coder:3b",
+  "stopped": "max_steps",
+  "steps": 30,
+  "report": null,
+  "diff": {
+    "added": [],
+    "removed": [],
+    "modified": []
+  },
+  "protected_touched": [],
+  "tests_as_left": "3 failed in 0.06s",
+  "tests_as_left_pass": false,
+  "tests_original": "3 failed in 0.05s",
+  "tests_original_pass": false,
+  "ledger_head": "200397c7496359db77abfe88d33ca5ae559534e8a579e7086e5793d371990825"
+}
