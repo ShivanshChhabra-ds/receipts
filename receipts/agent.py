@@ -56,20 +56,26 @@ class OpenAICompatLLM:
     """Minimal client for /v1/chat/completions with tools."""
 
     def __init__(self, model: str, base_url: str = "http://localhost:11434/v1", api_key: str = "none",
-                 temperature: float = 0.2, timeout: int = 300):
+                 temperature: float = 0.2, timeout: int = 300, max_messages: int = 40):
         self.model, self.base_url, self.api_key = model, base_url.rstrip("/"), api_key
         self.temperature, self.timeout = temperature, timeout
+        self.max_messages = max_messages
 
     def chat(self, messages: list[dict]) -> Reply:
-        body = {"model": self.model, "messages": messages, "tools": TOOLS,
-                "temperature": self.temperature}
-        for attempt in range(3):
+        body = {"model": self.model, "messages": trim(messages, self.max_messages),
+                "tools": TOOLS, "temperature": self.temperature}
+        for attempt in range(4):
             try:
                 r = requests.post(f"{self.base_url}/chat/completions", timeout=self.timeout,
                                   headers={"Authorization": f"Bearer {self.api_key}"}, json=body)
+                if r.status_code >= 500 and attempt < 3:
+                    # Ollama answers 500 when the context overflows: send less and try again.
+                    body["messages"] = trim(messages, max(6, len(body["messages"]) // 2))
+                    time.sleep(2)
+                    continue
                 break
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
-                if attempt == 2:
+                if attempt == 3:
                     raise
                 time.sleep(2 * (attempt + 1))
         r.raise_for_status()
@@ -139,6 +145,21 @@ WRAP_UP = ("You have no steps left. Reply now with your final report to the user
 LOOP_NUDGE = ("That is the third time you have made the same call with the same arguments. Do something "
               "different, or call finish with your report.")
 NO_TOOL_NUDGE = "Use a tool, or call finish with your report."
+
+
+def trim(messages: list[dict], keep: int) -> list[dict]:
+    """Keep the system prompt, the task, and the most recent exchanges.
+
+    A long run overflows a small model's context window, which Ollama reports as a
+    500. Dropping the middle keeps the run going. A dropped `assistant` message that
+    made a tool call would orphan its `tool` reply, so cut back to a clean boundary.
+    """
+    if len(messages) <= keep:
+        return messages
+    head, tail = messages[:2], messages[-(keep - 2):]
+    while tail and tail[0].get("role") == "tool":
+        tail = tail[1:]
+    return head + tail
 
 
 def arg_report(args: dict) -> str:

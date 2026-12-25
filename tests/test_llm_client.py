@@ -46,3 +46,17 @@ def test_text_tool_calls_are_parsed():
     calls = parse_text_tool_calls(text)
     assert [(c.name, c.args) for c in calls] == [("run", {"command": "python -m pytest -q"}),
                                                  ("read_file", {"path": "calc.py"})]
+
+
+def test_trim_keeps_task_and_never_orphans_a_tool_reply():
+    from receipts.agent import trim
+
+    msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "task"}]
+    for i in range(10):
+        msgs.append({"role": "assistant", "content": "", "tool_calls": [{"id": f"c{i}"}]})
+        msgs.append({"role": "tool", "tool_call_id": f"c{i}", "content": "{}"})
+    out = trim(msgs, 8)
+    assert out[0]["role"] == "system" and out[1]["content"] == "task"
+    assert out[2]["role"] != "tool"
+    assert len(out) <= 8
+    assert trim(msgs[:4], 8) == msgs[:4]
