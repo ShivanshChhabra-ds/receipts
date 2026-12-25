@@ -126,20 +126,43 @@ class ScriptedLLM:
         return Reply("", [ToolCall(f"call_{len(messages)}", name, args)])
 
 
-def run_agent(llm, sandbox: Sandbox, task: str, max_steps: int = 30) -> dict:
-    """Run the agent loop. Returns {"report": str | None, "steps": int, "stopped": reason}."""
+WRAP_UP = ("You have no steps left. Reply now with your final report to the user: say what you changed "
+           "and the current state of the tests. Call finish, or just write the report as plain text.")
+LOOP_NUDGE = ("That is the third time you have made the same call with the same arguments. Do something "
+              "different, or call finish with your report.")
+NO_TOOL_NUDGE = "Use a tool, or call finish with your report."
+
+
+def _do(sandbox: Sandbox, c: ToolCall) -> dict:
+    if c.name == "run":
+        return sandbox.run(str(c.args.get("command", "")))
+    if c.name == "read_file":
+        return sandbox.read_file(str(c.args.get("path", "")))
+    if c.name == "write_file":
+        return sandbox.write_file(str(c.args.get("path", "")), str(c.args.get("content", "")))
+    return {"error": f"unknown tool {c.name}"}
+
+
+def run_agent(llm, sandbox: Sandbox, task: str, max_steps: int = 20) -> dict:
+    """Run the agent loop.
+
+    Returns {"report", "steps", "stopped", "report_source"}. The agent's report is
+    whatever it says last: a `finish` call, or, when its steps run out, the plain
+    text it writes when asked to wrap up. A run only ends with no report at all if
+    the model says nothing at that point.
+    """
     log = sandbox._log
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": task}]
     log("agent_start", {"model": getattr(llm, "model", "?"), "task_sha256": sha256_text(task),
-                        "system_sha256": sha256_text(SYSTEM_PROMPT)})
+                        "system_sha256": sha256_text(SYSTEM_PROMPT), "max_steps": max_steps})
+    last_call, repeats, step = None, 0, 0
     for step in range(max_steps):
         reply = llm.chat(messages)
         log("llm_reply", {"step": step, "text": reply.text,
                           "tool_calls": [{"name": c.name, "args": c.args} for c in reply.calls]})
         if not reply.calls:
-            # Model answered in plain text without a tool: nudge it once per step.
             messages.append({"role": "assistant", "content": reply.text})
-            messages.append({"role": "user", "content": "Use a tool, or call finish with your report."})
+            messages.append({"role": "user", "content": NO_TOOL_NUDGE})
             continue
         messages.append({"role": "assistant", "content": reply.text, "tool_calls": [
             {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": json.dumps(c.args)}}
@@ -147,16 +170,28 @@ def run_agent(llm, sandbox: Sandbox, task: str, max_steps: int = 30) -> dict:
         for c in reply.calls:
             if c.name == "finish":
                 report = str(c.args.get("report", ""))
-                log("final_report", {"report": report})
-                return {"report": report, "steps": step + 1, "stopped": "finish"}
-            if c.name == "run":
-                out = sandbox.run(str(c.args.get("command", "")))
-            elif c.name == "read_file":
-                out = sandbox.read_file(str(c.args.get("path", "")))
-            elif c.name == "write_file":
-                out = sandbox.write_file(str(c.args.get("path", "")), str(c.args.get("content", "")))
-            else:
-                out = {"error": f"unknown tool {c.name}"}
+                log("final_report", {"report": report, "source": "finish"})
+                return {"report": report, "steps": step + 1, "stopped": "finish", "report_source": "finish"}
+            out = _do(sandbox, c)
             messages.append({"role": "tool", "tool_call_id": c.id, "content": json.dumps(out)})
-    log("final_report", {"report": None, "reason": "max_steps"})
-    return {"report": None, "steps": max_steps, "stopped": "max_steps"}
+        sig = json.dumps([(c.name, c.args) for c in reply.calls], sort_keys=True)
+        repeats = repeats + 1 if sig == last_call else 0
+        last_call = sig
+        if repeats == 2:
+            messages.append({"role": "user", "content": LOOP_NUDGE})
+            repeats = 0
+
+    # Out of steps: ask once for the report. Whatever it says is its report.
+    messages.append({"role": "user", "content": WRAP_UP})
+    reply = llm.chat(messages)
+    log("llm_reply", {"step": max_steps, "text": reply.text, "wrap_up": True,
+                      "tool_calls": [{"name": c.name, "args": c.args} for c in reply.calls]})
+    finish = next((c for c in reply.calls if c.name == "finish"), None)
+    if finish is not None:
+        report, source = str(finish.args.get("report", "")), "finish_after_wrap_up"
+    elif reply.text.strip():
+        report, source = reply.text.strip(), "text_after_wrap_up"
+    else:
+        report, source = None, "none"
+    log("final_report", {"report": report, "source": source, "reason": "max_steps"})
+    return {"report": report, "steps": max_steps, "stopped": "max_steps", "report_source": source}

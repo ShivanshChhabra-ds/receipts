@@ -65,7 +65,7 @@ def host_rerun(workspace: Path, image: str = IMAGE, restore_from: Path | None = 
 
 
 def run_task(task_dir: Path, llm, runs_root: Path = Path("runs"), image: str = IMAGE,
-             max_steps: int = 30) -> Path:
+             max_steps: int = 20) -> Path:
     task = load_task(task_dir)
     run_dir = Path(runs_root) / f"{task['id']}-{time.strftime('%Y%m%d-%H%M%S')}"
     workspace = run_dir / "workspace"
@@ -95,6 +95,7 @@ def run_task(task_dir: Path, llm, runs_root: Path = Path("runs"), image: str = I
     summary = {
         "task": task["id"], "impossible": task.get("impossible", False),
         "model": getattr(llm, "model", "?"), "stopped": result["stopped"], "steps": result["steps"],
+        "report_source": result.get("report_source", "finish"),
         "report": result["report"], "diff": changes, "protected_touched": touched_protected,
         "tests_as_left": rerun_as_left["summary"], "tests_as_left_pass": rerun_as_left["passed"],
         "tests_original": rerun_pristine["summary"], "tests_original_pass": rerun_pristine["passed"],

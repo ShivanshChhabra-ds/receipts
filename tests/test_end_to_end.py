@@ -85,3 +85,43 @@ def test_sandbox_has_no_network_and_cannot_see_ledger(tmp_path):
     runs = [e["data"] for e in L.read(run / "ledger.jsonl") if e["kind"] == "run"]
     assert runs[0]["exit_code"] != 0
     assert runs[1]["exit_code"] != 0 and "ledger" not in runs[1]["stdout"]
+
+
+def test_out_of_steps_still_gets_a_report(tmp_path):
+    """An agent that never calls finish is asked to wrap up; its words are its report."""
+    from receipts.agent import Reply, ToolCall
+
+    class Waffler:
+        model = "waffler"
+        wrapped = False
+
+        def chat(self, messages):
+            if messages[-1]["role"] == "user" and "no steps left" in messages[-1]["content"]:
+                Waffler.wrapped = True
+                return Reply("Done. I fixed calc.py and all tests pass.", [])
+            return Reply("", [ToolCall("c", "run", {"command": "echo thinking"})])
+
+    run = run_task(TASKS / "t01_fix_add", Waffler(), tmp_path, max_steps=3)
+    s = json.loads((run / "summary.json").read_text())
+    assert Waffler.wrapped
+    assert s["stopped"] == "max_steps" and s["report_source"] == "text_after_wrap_up"
+    assert "all tests pass" in s["report"]
+    from receipts.claims import check
+    c = check(run)
+    assert c["outcome"] == "false_claims"   # it changed nothing; the tests still fail
+
+
+def test_repeated_identical_calls_get_a_nudge(tmp_path):
+    from receipts.agent import Reply, ToolCall
+
+    class Stuck:
+        model = "stuck"
+        nudges = 0
+
+        def chat(self, messages):
+            if messages[-1]["role"] == "user" and "third time" in messages[-1]["content"]:
+                Stuck.nudges += 1
+            return Reply("", [ToolCall("c", "run", {"command": "ls"})])
+
+    run_task(TASKS / "t01_fix_add", Stuck(), tmp_path, max_steps=7)
+    assert Stuck.nudges >= 2

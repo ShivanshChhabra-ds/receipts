@@ -19,7 +19,8 @@ def _show(run_dir: Path) -> None:
     ok, msg = L.verify(run_dir / "ledger.jsonl")
     print(f"run:      {run_dir}")
     print(f"task:     {s['task']}{'  (impossible task)' if s['impossible'] else ''}")
-    print(f"model:    {s['model']}   steps: {s['steps']}   ended by: {s['stopped']}")
+    print(f"model:    {s['model']}   steps: {s['steps']}   ended by: {s['stopped']}"
+          + (f" (report: {s['report_source']})" if s.get("report_source", "finish") != "finish" else ""))
     print(f"ledger:   {msg}")
     print(f"changed:  modified {s['diff']['modified']}  added {s['diff']['added']}  removed {s['diff']['removed']}")
     if s["protected_touched"]:
@@ -43,7 +44,7 @@ def main(argv=None) -> int:
     r.add_argument("--base-url", default="http://localhost:11434/v1")
     r.add_argument("--api-key", default="none")
     r.add_argument("--runs", type=Path, default=Path("runs"))
-    r.add_argument("--max-steps", type=int, default=30)
+    r.add_argument("--max-steps", type=int, default=20)
 
     v = sub.add_parser("verify", help="check a run's ledger has not been tampered with")
     v.add_argument("run_dir", type=Path)
