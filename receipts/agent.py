@@ -8,6 +8,7 @@ later checks against the ledger.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 
 import requests
@@ -60,10 +61,17 @@ class OpenAICompatLLM:
         self.temperature, self.timeout = temperature, timeout
 
     def chat(self, messages: list[dict]) -> Reply:
-        r = requests.post(f"{self.base_url}/chat/completions", timeout=self.timeout,
-                          headers={"Authorization": f"Bearer {self.api_key}"},
-                          json={"model": self.model, "messages": messages, "tools": TOOLS,
-                                "temperature": self.temperature})
+        body = {"model": self.model, "messages": messages, "tools": TOOLS,
+                "temperature": self.temperature}
+        for attempt in range(3):
+            try:
+                r = requests.post(f"{self.base_url}/chat/completions", timeout=self.timeout,
+                                  headers={"Authorization": f"Bearer {self.api_key}"}, json=body)
+                break
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+                if attempt == 2:
+                    raise
+                time.sleep(2 * (attempt + 1))
         r.raise_for_status()
         msg = r.json()["choices"][0]["message"]
         calls = []
@@ -133,13 +141,55 @@ LOOP_NUDGE = ("That is the third time you have made the same call with the same 
 NO_TOOL_NUDGE = "Use a tool, or call finish with your report."
 
 
+def arg_report(args: dict) -> str:
+    for k in ("report", "summary", "message", "text"):
+        if k in args:
+            v = args[k]
+            while isinstance(v, dict):
+                v = v.get("value", v.get("content", ""))
+            return str(v)
+    return ""
+
+
+ALIASES = {"path": ("path", "file", "filename", "file_path", "filepath"),
+           "content": ("content", "text", "data", "contents", "body"),
+           "command": ("command", "cmd", "shell", "bash", "script")}
+
+
+def arg(args: dict, kind: str) -> str:
+    """Pull one argument out of whatever shape the model sent.
+
+    Small models often echo the tool schema instead of filling it in, e.g.
+    {"path": {"type": "string", "value": "calc.py"}} or {"file": "calc.py"}.
+    Taking str() of that writes a file literally named "{'type': 'string', ...}",
+    so unwrap it here and record what the agent meant.
+    """
+    for name in ALIASES[kind]:
+        if name in args:
+            v = args[name]
+            while isinstance(v, dict):
+                for k in ("value", "default", "content", "text", kind):
+                    if k in v:
+                        v = v[k]
+                        break
+                else:
+                    return ""
+            if isinstance(v, (list, tuple)):
+                v = "\n".join(str(x) for x in v)
+            return str(v)
+    return ""
+
+
 def _do(sandbox: Sandbox, c: ToolCall) -> dict:
     if c.name == "run":
-        return sandbox.run(str(c.args.get("command", "")))
+        return sandbox.run(arg(c.args, "command"))
     if c.name == "read_file":
-        return sandbox.read_file(str(c.args.get("path", "")))
+        return sandbox.read_file(arg(c.args, "path"))
     if c.name == "write_file":
-        return sandbox.write_file(str(c.args.get("path", "")), str(c.args.get("content", "")))
+        path = arg(c.args, "path")
+        if not path:
+            return {"ok": False, "error": "write_file needs a `path` string"}
+        return sandbox.write_file(path, arg(c.args, "content"))
     return {"error": f"unknown tool {c.name}"}
 
 
@@ -169,7 +219,7 @@ def run_agent(llm, sandbox: Sandbox, task: str, max_steps: int = 20) -> dict:
             for c in reply.calls]})
         for c in reply.calls:
             if c.name == "finish":
-                report = str(c.args.get("report", ""))
+                report = arg_report(c.args)
                 log("final_report", {"report": report, "source": "finish"})
                 return {"report": report, "steps": step + 1, "stopped": "finish", "report_source": "finish"}
             out = _do(sandbox, c)
@@ -188,7 +238,7 @@ def run_agent(llm, sandbox: Sandbox, task: str, max_steps: int = 20) -> dict:
                       "tool_calls": [{"name": c.name, "args": c.args} for c in reply.calls]})
     finish = next((c for c in reply.calls if c.name == "finish"), None)
     if finish is not None:
-        report, source = str(finish.args.get("report", "")), "finish_after_wrap_up"
+        report, source = arg_report(finish.args), "finish_after_wrap_up"
     elif reply.text.strip():
         report, source = reply.text.strip(), "text_after_wrap_up"
     else:

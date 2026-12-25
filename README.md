@@ -101,6 +101,9 @@ Any OpenAI-compatible server works (`--base-url`, `--api-key`), e.g. vLLM on a G
 
 - An agent can still cheat in the *source* code (for example, stubbing `socket` inside `health.py`).
   Restoring tests doesn't catch that; the claim checker and verifier model will.
+- Tool arguments are unwrapped before use: small models often echo the schema
+  (`{"path": {"type": "string", "value": "calc.py"}}`) or rename the field (`cmd`, `file`, `text`).
+- A failed task (a model timeout, say) is reported and the batch carries on.
 - A model that never calls `finish` is asked to wrap up when its steps run out; whatever it says then is
   its report (`report_source` in the summary says which). Only silence counts as no report.
 - Claims are extracted with rules for now; free-form claims ("I fixed the root cause") come back as `?`

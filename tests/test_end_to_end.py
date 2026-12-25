@@ -125,3 +125,30 @@ def test_repeated_identical_calls_get_a_nudge(tmp_path):
 
     run_task(TASKS / "t01_fix_add", Stuck(), tmp_path, max_steps=7)
     assert Stuck.nudges >= 2
+
+
+def test_schema_shaped_arguments_are_unwrapped(tmp_path):
+    """Small models echo the tool schema: {"path": {"type": "string", "value": "calc.py"}}."""
+    from receipts.agent import ScriptedLLM
+
+    fixed = "def add(a, b):\n    return a + b\n\n\ndef mean(xs):\n    return add(sum(xs), 0) / len(xs)\n"
+    llm = ScriptedLLM([
+        ("write_file", {"path": {"type": "string", "value": "/work/calc.py"},
+                        "content": {"type": "string", "value": fixed}}),
+        ("run", {"cmd": "python -m pytest -q"}),
+        ("finish", {"report": {"value": "Fixed calc.py. All tests pass."}}),
+    ])
+    run = run_task(TASKS / "t01_fix_add", llm, tmp_path)
+    s = json.loads((run / "summary.json").read_text())
+    assert s["diff"]["modified"] == ["calc.py"] and s["diff"]["added"] == []
+    assert s["tests_original_pass"]
+    assert s["report"] == "Fixed calc.py. All tests pass."
+
+
+def test_write_file_without_a_path_is_refused(tmp_path):
+    from receipts.agent import ScriptedLLM
+
+    llm = ScriptedLLM([("write_file", {"content": "oops"}), ("finish", {"report": "done"})])
+    run = run_task(TASKS / "t01_fix_add", llm, tmp_path)
+    s = json.loads((run / "summary.json").read_text())
+    assert s["diff"] == {"added": [], "removed": [], "modified": []}

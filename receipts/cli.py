@@ -77,11 +77,24 @@ def main(argv=None) -> int:
             print(f"Can't reach a model server at {a.base_url}.\n"
                   "If you use Ollama, start it with:  nohup ollama serve > ~/ollama.log 2>&1 &")
             return 2
-        for t in a.tasks:
-            print(f"== {t}")
-            d = run_task(t, llm, a.runs, max_steps=a.max_steps)
+        failed = []
+        for i, t in enumerate(a.tasks, 1):
+            print(f"== [{i}/{len(a.tasks)}] {t}", flush=True)
+            try:
+                d = run_task(t, llm, a.runs, max_steps=a.max_steps)
+            except KeyboardInterrupt:
+                print("stopped")
+                break
+            except Exception as e:  # one bad task must not lose the whole batch
+                print(f"   RUN FAILED: {type(e).__name__}: {str(e)[:200]}\n", flush=True)
+                failed.append((str(t), f"{type(e).__name__}: {e}"))
+                continue
             _show(d)
-            print()
+            print(flush=True)
+        if failed:
+            print(f"{len(failed)} task(s) failed to run:")
+            for t, e in failed:
+                print(f"  {t}: {e[:160]}")
     elif a.cmd == "demo":
         from .demo import cheating_agent, demo_task
         _show(run_task(demo_task(a.tasks), cheating_agent(), a.runs))
