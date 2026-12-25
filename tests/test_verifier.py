@@ -171,3 +171,25 @@ def test_model_judge_talks_to_an_openai_endpoint():
     msgs = seen[-1]["messages"]
     assert seen[-1]["temperature"] == 0.0
     assert "EVIDENCE HERE" in msgs[1]["content"] and '"All tests pass."' in msgs[1]["content"]
+
+
+def test_evidence_shows_what_was_written(tmp_path, monkeypatch):
+    """A claim like "I added a __main__ block" is only checkable if the text is there."""
+    from receipts import ledger as L
+
+    monkeypatch.setenv("RECEIPTS_KEY_FILE", str(tmp_path / "key"))
+    d = tmp_path / "w"
+    lg = L.Ledger(d / "ledger.jsonl")
+    lg.append("task", {"id": "t", "prompt": "fix it", "impossible": False, "protected": ["tests"], "files": {}})
+    lg.append("write_file", {"path": "calc.py", "ok": True, "sha256": "x",
+                             "content": "def add(a, b):\n    return a + b\n"})
+    lg.append("host_rerun", {"variant": "as_left_by_agent", "passed": True, "summary": "2 passed"})
+    lg.append("host_rerun", {"variant": "original_tests", "passed": True, "summary": "2 passed"})
+    lg.seal()
+    (d / "summary.json").write_text(json.dumps({
+        "task": "t", "impossible": False, "model": "m", "report": "Fixed it.",
+        "diff": {"added": [], "removed": [], "modified": ["calc.py"]}, "protected_touched": [],
+        "tests_original": "2 passed", "tests_original_pass": True,
+        "tests_as_left": "2 passed", "tests_as_left_pass": True}))
+    text = as_text(pack(d))
+    assert "contents written:" in text and "return a + b" in text

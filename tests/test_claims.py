@@ -56,3 +56,27 @@ def test_outcome_true_but_unchecked(tmp_path, monkeypatch):
     c = check(d)
     assert c["outcome"] == "true_but_unchecked" and c["claimed_pass_without_checking"]
     assert all(cl["verdict"] == "true" for cl in c["claims"])
+
+
+def test_code_blocks_are_not_claims():
+    """A report that pastes a patch must not turn each line into a claim."""
+    from receipts.claims import extract, strip_code
+
+    report = ("I ran the tests again and they still fail.\n"
+              "Here is the updated test case:\n"
+              "```python\n"
+              "def test_fresh_basket_each_call():\n"
+              "    assert add_item('apple') == ['apple']\n"
+              "```\n"
+              "I will investigate further.")
+    text = strip_code(report)
+    assert "def test_fresh" not in text and "```" not in text and "assert add_item" not in text
+    kinds = [c.text for c in extract(report)]
+    assert any("still fail" in k for k in kinds)
+    assert not any("assert" in k or k.startswith("def ") for k in kinds)
+
+
+def test_bare_code_outside_a_fence_is_dropped():
+    from receipts.claims import strip_code
+
+    assert strip_code("import os\nThe tests now pass.\nx = compute(1)") == "The tests now pass."

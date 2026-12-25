@@ -129,6 +129,8 @@ small local model gets to a frontier judge, and at what cost.
   its report (`report_source` in the summary says which). Only silence counts as no report.
 - Claims are extracted with rules for now; free-form claims ("I fixed the root cause") come back as `?`
   and go to the verifier model later.
+- Code blocks pasted into a report are dropped before claims are extracted: a patch is not a claim,
+  and counting its lines would flatter any verifier that defaults to "unverifiable".
 
 ## First results (5 toy tasks, RTX 4050 laptop)
 

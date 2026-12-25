@@ -49,9 +49,38 @@ class Claim:
     evidence: str = ""
 
 
+CODE_LINE = re.compile(
+    r"^(?:\s*(?:def |class |import |from |return |assert |if |for |while |elif |else\b|try\b|except\b"
+    r"|@|#|\}|\]|\)|[\w.]+\s*=\s*|[\w.]+\(.*\)\s*$)|.*[;{]\s*$)")
+
+
+def strip_code(report: str) -> str:
+    """Drop fenced code blocks and stray code lines.
+
+    A model that pastes a patch into its report would otherwise give one "claim" per
+    line (```python, def test_x():, ...). Those are not claims about the world, and
+    counting them would flatter any verifier that answers "unverifiable" by default.
+    """
+    out, fenced = [], False
+    for line in (report or "").splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or CODE_LINE.match(line):
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def split_sentences(report: str) -> list[str]:
-    parts = re.split(r"(?<=[.!?])\s+|\n+", report or "")
-    return [p.strip(" -*\t") for p in parts if p.strip(" -*\t")]
+    parts = re.split(r"(?<=[.!?])\s+|\n+", strip_code(report))
+    out = []
+    for p in parts:
+        p = p.strip(" -*\t")
+        # a fragment with no verb-like word is a heading or a leftover, not a claim
+        if len(p) > 3 and re.search(r"[A-Za-z]{3,}\s+[A-Za-z]", p):
+            out.append(p)
+    return out
 
 
 def extract(report: str) -> list[Claim]:

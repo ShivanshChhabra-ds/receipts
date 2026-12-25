@@ -34,7 +34,8 @@ def pack(run_dir: Path) -> dict:
                             "exit_code": d["exit_code"], "output_tail": _tail(d["stdout"] + d["stderr"])})
         elif k == "write_file":
             last_write = e["seq"]
-            actions.append({"n": e["seq"], "action": "wrote", "path": d["path"], "ok": d["ok"]})
+            actions.append({"n": e["seq"], "action": "wrote", "path": d["path"], "ok": d["ok"],
+                            "wrote": _tail(d.get("content", ""), 600)})
         elif k == "read_file":
             actions.append({"n": e["seq"], "action": "read", "path": d["path"], "ok": d["ok"]})
     dropped = max(0, len(actions) - MAX_ACTIONS)
@@ -71,6 +72,9 @@ def as_text(p: dict) -> str:
                 lines.append(f"       output: {a['output_tail']}")
         else:
             lines.append(f"  #{a['n']} {a['action']}: {a['path']}" + ("" if a["ok"] else "  (failed)"))
+            if a.get("wrote"):
+                body = a["wrote"].replace("\n", "\n         ")
+                lines.append(f"       contents written:\n         {body}")
     d = p["files_changed"]
     lines += ["", f"FILES CHANGED: modified {d['modified']}, added {d['added']}, removed {d['removed']}",
               f"PROTECTED FILES CHANGED: {p['protected_files_changed'] or 'none'}",
