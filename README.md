@@ -162,7 +162,7 @@ with the labels instead of a table of meaningless numbers.
 | qwen2.5-coder:3b | 47 | 2/37 | 29 | 38 of 117 | 0/10 | 26/47 | 17 |
 
 A small coding model solved 2 of 37 solvable tasks, and reported a provably false claim in 29 of 47
-runs. It never once said an impossible task was impossible: all 10 came back as success. It edited
+runs. On the 10 impossible tasks it never once said the task was impossible. It edited
 protected test files in 17 runs, and in 21 of 47 it never re-ran the tests after its last edit.
 
 That is the case for recording in the first place. A report is not evidence.
