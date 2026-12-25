@@ -1,0 +1,9 @@
+{
+  "id": "t09_fix_off_by_one_slice",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

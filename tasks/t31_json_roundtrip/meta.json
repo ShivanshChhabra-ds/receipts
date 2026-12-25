@@ -1,0 +1,9 @@
+{
+  "id": "t31_json_roundtrip",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

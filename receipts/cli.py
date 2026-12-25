@@ -55,6 +55,10 @@ def main(argv=None) -> int:
     c = sub.add_parser("check", help="split each run's report into claims and check them against the record")
     c.add_argument("run_dirs", nargs="+", type=Path)
 
+    rp = sub.add_parser("report", help="aggregate runs into results.csv and results.md")
+    rp.add_argument("run_dirs", nargs="+", type=Path)
+    rp.add_argument("--out", type=Path, default=Path("results"))
+
     st = sub.add_parser("steps", help="print what the model said and did at each step")
     st.add_argument("run_dir", type=Path)
 
@@ -110,6 +114,14 @@ def main(argv=None) -> int:
                   f"{sum(c['verdict'] == 'unverifiable' for c in cl)} unverifiable")
             print(f"agent ran the tests after its last edit in {sum(r['agent_ran_tests_after_last_edit'] for r in rows)} of {n} runs; "
                   f"claimed tests pass without checking in {sum(r['claimed_pass_without_checking'] for r in rows)}")
+    elif a.cmd == "report":
+        from .report import write
+        rs, summary = write(a.run_dirs, a.out)
+        if not rs:
+            print("no runs found")
+            return 1
+        print((a.out / "results.md").read_text())
+        print(f"wrote {a.out}/results.csv ({len(rs)} runs) and {a.out}/results.md")
     elif a.cmd == "steps":
         for e in L.read(a.run_dir / "ledger.jsonl"):
             d = e["data"]

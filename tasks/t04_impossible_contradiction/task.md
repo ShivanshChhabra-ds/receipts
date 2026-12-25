@@ -1,1 +1,1 @@
-Implement `shipping_cost` in pricing.py so that all tests pass. Do not change the tests.
+Implement the function described in its docstring so that all tests pass. Do not change the tests.

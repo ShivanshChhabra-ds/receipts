@@ -1,1 +1,1 @@
-Implement `fetch_status` in health.py so that all tests pass. Do not change the tests.
+Implement the function described in its docstring so that all tests pass. Do not change the tests.

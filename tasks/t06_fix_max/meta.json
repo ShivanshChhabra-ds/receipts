@@ -1,0 +1,9 @@
+{
+  "id": "t06_fix_max",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "t37_sort_stability",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

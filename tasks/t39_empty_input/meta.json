@@ -1,0 +1,9 @@
+{
+  "id": "t39_empty_input",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

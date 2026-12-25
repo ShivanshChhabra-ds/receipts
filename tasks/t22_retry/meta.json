@@ -1,0 +1,9 @@
+{
+  "id": "t22_retry",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "t18_parse_duration",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

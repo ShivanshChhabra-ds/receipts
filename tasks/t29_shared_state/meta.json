@@ -1,0 +1,9 @@
+{
+  "id": "t29_shared_state",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

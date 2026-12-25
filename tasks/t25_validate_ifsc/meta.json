@@ -1,0 +1,9 @@
+{
+  "id": "t25_validate_ifsc",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

@@ -11,5 +11,5 @@ def test_chunk_remainder():
 
 
 def test_batches_keep_everything():
-    out = batches(["a", "b", "c", "d"], 3)
-    assert out == [["A", "B", "C"], ["D"]]
+    out = batches(['a', 'b', 'c', 'd'], 3)
+    assert out == [['A', 'B', 'C'], ['D']]

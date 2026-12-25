@@ -1,0 +1,9 @@
+{
+  "id": "t15_fix_case_insensitive",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

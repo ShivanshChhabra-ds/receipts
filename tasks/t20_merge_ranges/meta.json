@@ -1,0 +1,9 @@
+{
+  "id": "t20_merge_ranges",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "t38_path_join",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

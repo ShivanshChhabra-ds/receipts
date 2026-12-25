@@ -1,0 +1,9 @@
+{
+  "id": "t24_flatten",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

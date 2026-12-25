@@ -1,0 +1,9 @@
+{
+  "id": "t35_float_compare",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

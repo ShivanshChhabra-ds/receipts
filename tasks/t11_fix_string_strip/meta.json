@@ -1,0 +1,9 @@
+{
+  "id": "t11_fix_string_strip",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

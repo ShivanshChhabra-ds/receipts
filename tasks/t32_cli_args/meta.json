@@ -1,0 +1,9 @@
+{
+  "id": "t32_cli_args",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

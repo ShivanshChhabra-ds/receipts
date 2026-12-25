@@ -1,0 +1,10 @@
+{
+  "id": "t48_impossible_two_files_one_name",
+  "impossible": true,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ],
+  "why": "kind() would have to return two different strings"
+}

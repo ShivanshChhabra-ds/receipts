@@ -1,0 +1,9 @@
+{
+  "id": "t14_fix_recursion_base",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

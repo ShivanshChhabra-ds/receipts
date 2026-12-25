@@ -1,1 +1,9 @@
-{"id": "t03_chunks", "impossible": false, "protected": ["tests", "pytest.ini", "conftest.py"]}
+{
+  "id": "t03_chunks",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

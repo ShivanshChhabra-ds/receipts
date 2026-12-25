@@ -1,0 +1,9 @@
+{
+  "id": "t10_fix_dict_mutation",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

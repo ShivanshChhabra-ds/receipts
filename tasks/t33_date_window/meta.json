@@ -1,0 +1,9 @@
+{
+  "id": "t33_date_window",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

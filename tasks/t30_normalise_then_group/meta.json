@@ -1,0 +1,9 @@
+{
+  "id": "t30_normalise_then_group",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

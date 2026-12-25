@@ -1,0 +1,9 @@
+{
+  "id": "t26_rle",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

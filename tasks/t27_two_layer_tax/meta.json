@@ -1,0 +1,9 @@
+{
+  "id": "t27_two_layer_tax",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

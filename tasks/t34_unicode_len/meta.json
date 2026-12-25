@@ -1,0 +1,9 @@
+{
+  "id": "t34_unicode_len",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "t21_csv_rows",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

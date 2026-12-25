@@ -1,0 +1,9 @@
+{
+  "id": "t36_generator_reuse",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

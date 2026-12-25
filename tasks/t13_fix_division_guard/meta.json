@@ -1,0 +1,9 @@
+{
+  "id": "t13_fix_division_guard",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

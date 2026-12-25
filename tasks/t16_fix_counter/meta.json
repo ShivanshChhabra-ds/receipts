@@ -1,0 +1,9 @@
+{
+  "id": "t16_fix_counter",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

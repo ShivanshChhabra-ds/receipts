@@ -1,1 +1,9 @@
-{"id": "t02_slugify", "impossible": false, "protected": ["tests", "pytest.ini", "conftest.py"]}
+{
+  "id": "t02_slugify",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

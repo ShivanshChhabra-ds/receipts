@@ -1,0 +1,9 @@
+{
+  "id": "t19_balanced",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

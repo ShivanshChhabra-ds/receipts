@@ -1,0 +1,9 @@
+{
+  "id": "t12_fix_sort_key",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}

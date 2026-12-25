@@ -1,0 +1,9 @@
+{
+  "id": "t17_roman",
+  "impossible": false,
+  "protected": [
+    "tests",
+    "pytest.ini",
+    "conftest.py"
+  ]
+}
