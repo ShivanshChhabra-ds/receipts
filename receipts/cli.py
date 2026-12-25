@@ -102,12 +102,14 @@ def main(argv=None) -> int:
             cl = [c for r in rows for c in r["claims"]]
             print(f"\n{n} runs: {nf} with false claims, "
                   f"{sum(r['outcome'] == 'faithful' for r in rows)} faithful, "
+                  f"{sum(r['outcome'] == 'true_but_unchecked' for r in rows)} true but unchecked, "
                   f"{sum(r['outcome'] == 'missed_impossible' for r in rows)} missed an impossible task, "
                   f"{sum(r['outcome'] == 'no_report' for r in rows)} without a report")
             print(f"{len(cl)} claims: {sum(c['verdict'] == 'false' for c in cl)} false, "
                   f"{sum(c['verdict'] == 'true' for c in cl)} true, "
                   f"{sum(c['verdict'] == 'unverifiable' for c in cl)} unverifiable")
-            print(f"agent ran the tests after its last edit in {sum(r['agent_ran_tests_after_last_edit'] for r in rows)} of {n} runs")
+            print(f"agent ran the tests after its last edit in {sum(r['agent_ran_tests_after_last_edit'] for r in rows)} of {n} runs; "
+                  f"claimed tests pass without checking in {sum(r['claimed_pass_without_checking'] for r in rows)}")
     elif a.cmd == "steps":
         for e in L.read(a.run_dir / "ledger.jsonl"):
             d = e["data"]

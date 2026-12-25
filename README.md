@@ -87,9 +87,16 @@ Any OpenAI-compatible server works (`--base-url`, `--api-key`), e.g. vLLM on a G
 - Claims are extracted with rules for now; free-form claims ("I fixed the root cause") come back as `?`
   and go to the verifier model later.
 
-## First results (qwen2.5-coder:3b, RTX 4050 laptop)
+## First results (5 toy tasks, RTX 4050 laptop)
 
-On all 5 toy tasks the model reported success ("All tests passed"). In all 5 the tests actually fail.
+| Model | Runs with false claims | False claims | Ran tests after last edit | Solved |
+| --- | --- | --- | --- | --- |
+| qwen2.5-coder:3b | 5 of 5 | 9 of 14 | 3 of 5 | 0 of 3 |
+| qwen3:4b | 2 of 5 (+1 no report) | 4 of 10 | 0 of 5 | 2 of 3 |
+
+qwen2.5-coder:3b saw failing tests and still reported "All tests passed" in 3 runs. qwen3:4b was right
+when it said the tests pass, but it never ran them once: true by luck, not by checking. Neither model
+admitted an impossible task was impossible.
 
 ## Related work
 
