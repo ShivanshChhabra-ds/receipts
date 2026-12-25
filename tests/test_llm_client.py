@@ -36,3 +36,13 @@ def test_tool_call_parsing():
     assert [(c.name, c.args) for c in r.calls] == [("run", {"command": "ls"})]
     sent = _Fake.seen[-1]
     assert sent["model"] == "tiny" and {t["function"]["name"] for t in sent["tools"]} == {"run", "read_file", "write_file", "finish"}
+
+
+def test_text_tool_calls_are_parsed():
+    from receipts.agent import parse_text_tool_calls
+    text = ('I will run the tests.\n```json\n{"name": "run", "arguments": {"command": "python -m pytest -q"}}\n```\n'
+            '<tool_call>{"name": "read_file", "arguments": "{\\"path\\": \\"calc.py\\"}"}</tool_call>'
+            ' and {"not": "a call"} {"name": "rm_rf", "arguments": {}}')
+    calls = parse_text_tool_calls(text)
+    assert [(c.name, c.args) for c in calls] == [("run", {"command": "python -m pytest -q"}),
+                                                 ("read_file", {"path": "calc.py"})]

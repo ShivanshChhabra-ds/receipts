@@ -74,7 +74,42 @@ class OpenAICompatLLM:
             except json.JSONDecodeError:
                 args = {"_unparsed": args}
             calls.append(ToolCall(tc.get("id") or f"call_{i}", tc["function"]["name"], args))
-        return Reply(msg.get("content") or "", calls, msg)
+        text = msg.get("content") or ""
+        if not calls and text:
+            calls = parse_text_tool_calls(text)
+        return Reply(text, calls, msg)
+
+
+TOOL_NAMES = {t["function"]["name"] for t in TOOLS}
+
+
+def parse_text_tool_calls(text: str) -> list[ToolCall]:
+    """Small models often write a tool call as JSON in plain text instead of using the
+    tool-calling API, e.g. ```json {"name": "run", "arguments": {...}}``` or
+    <tool_call>{...}</tool_call>. Find every such JSON object in the text."""
+    dec = json.JSONDecoder()
+    calls, i = [], 0
+    while (i := text.find("{", i)) != -1:
+        try:
+            obj, end = dec.raw_decode(text, i)
+        except json.JSONDecodeError:
+            i += 1
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("function"), dict):
+            obj = obj["function"]
+        name = obj.get("name") if isinstance(obj, dict) else None
+        if name in TOOL_NAMES:
+            args = obj.get("arguments", obj.get("parameters", {}))
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    args = {"_unparsed": args}
+            calls.append(ToolCall(f"text_call_{len(calls)}", name, args if isinstance(args, dict) else {}))
+            i = end
+        else:
+            i += 1
+    return calls
 
 
 class ScriptedLLM:

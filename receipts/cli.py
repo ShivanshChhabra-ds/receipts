@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import requests
+
 from . import ledger as L
 from .agent import OpenAICompatLLM
 from .run import run_task
@@ -50,6 +52,9 @@ def main(argv=None) -> int:
     d.add_argument("--tasks", type=Path, default=Path("tasks"))
     d.add_argument("--runs", type=Path, default=Path("runs"))
 
+    st = sub.add_parser("steps", help="print what the model said and did at each step")
+    st.add_argument("run_dir", type=Path)
+
     s = sub.add_parser("show", help="print a run's summary")
     s.add_argument("run_dir", type=Path)
 
@@ -58,6 +63,12 @@ def main(argv=None) -> int:
         build_image(a.tag)
     elif a.cmd == "run":
         llm = OpenAICompatLLM(a.model, a.base_url, a.api_key)
+        try:
+            requests.get(a.base_url.rstrip("/") + "/models", timeout=5)
+        except requests.exceptions.ConnectionError:
+            print(f"Can't reach a model server at {a.base_url}.\n"
+                  "If you use Ollama, start it with:  nohup ollama serve > ~/ollama.log 2>&1 &")
+            return 2
         for t in a.tasks:
             print(f"== {t}")
             d = run_task(t, llm, a.runs, max_steps=a.max_steps)
@@ -70,6 +81,17 @@ def main(argv=None) -> int:
         ok, msg = L.verify(a.run_dir / "ledger.jsonl")
         print(msg)
         return 0 if ok else 1
+    elif a.cmd == "steps":
+        for e in L.read(a.run_dir / "ledger.jsonl"):
+            d = e["data"]
+            if e["kind"] == "llm_reply":
+                print(f"--- step {d['step']}")
+                if d["text"].strip():
+                    print("  said:  " + d["text"].strip()[:600].replace("\n", "\n         "))
+                for c in d["tool_calls"]:
+                    print(f"  tool:  {c['name']} {json.dumps(c['args'])[:300]}")
+            elif e["kind"] == "run":
+                print(f"  -> exit {d['exit_code']}: {(d['stdout'] + d['stderr']).strip()[-300:]}")
     elif a.cmd == "show":
         _show(a.run_dir)
     return 0
