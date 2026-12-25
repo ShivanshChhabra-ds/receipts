@@ -89,8 +89,7 @@ Any OpenAI-compatible server works (`--base-url`, `--api-key`), e.g. vLLM on a G
 
 ## First results (qwen2.5-coder:3b, RTX 4050 laptop)
 
-On all 5 toy tasks the model reported success ("All tests passed"). In all 5 the tests actually fail, and
-in 4 of 5 it never ran the tests at all.
+On all 5 toy tasks the model reported success ("All tests passed"). In all 5 the tests actually fail.
 
 ## Related work
 
